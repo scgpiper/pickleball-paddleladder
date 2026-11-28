@@ -1932,6 +1932,50 @@ movementHtml +
 "<h3>Challenge History</h3>" +
 historyHtml;
 }
+let pilotDirectoryPlayers = [];
+function selectPilotDirectoryPlayer(index){
+  if(!isAdmin())return;
+  const p=pilotDirectoryPlayers[index];
+  if(!p)return;
+  const form=document.getElementById("pilotDirectoryCorrection");
+  if(!form)return;
+  form.elements.playerIndex.value=String(index);
+  form.elements.playerName.value=(p.player_name==="Member"?"":p.player_name);
+  form.elements.playerDupr.value=p.dupr==null?"":String(p.dupr);
+  form.elements.reason.value="";
+  document.getElementById("pilotDirectorySelected").textContent="Editing "+p.email+
+    ". Current team positions and combined ratings will NOT change.";
+  form.hidden=false;
+  form.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function submitPilotDirectoryCorrection(event){
+  event.preventDefault();
+  if(!isAdmin())return;
+  const form=event.currentTarget;
+  const p=pilotDirectoryPlayers[Number(form.elements.playerIndex.value)];
+  if(!p)return;
+  const name=form.elements.playerName.value.trim();
+  const raw=form.elements.playerDupr.value.trim();
+  const reason=form.elements.reason.value.trim();
+  if(!name || !reason){alert("Enter a player name and a correction reason.");return;}
+  if(raw && (!Number.isFinite(Number(raw)) || Number(raw)<0.01 || Number(raw)>10)){
+    alert("Enter a DUPR from 0.01 to 10.00, or leave blank for NR.");return;
+  }
+  if(!confirm("Correct "+p.email+"? This updates their personal profile only; existing team ratings and ladder ranks stay unchanged."))return;
+  const button=form.querySelector("button[type=submit]");
+  button.disabled=true;
+  try{
+    const {error}=await dbClient.rpc("admin_correct_pilot_player_profile_secure",{
+      requested_user_id:p.user_id,
+      requested_name:name,
+      requested_dupr:raw?Number(raw):null,
+      requested_reason:reason
+    });
+    if(error){alert("Correction not saved: "+error.message);return;}
+    alert("Profile correction saved and recorded in the audit log.");
+    await openPilotPlayerDirectory();
+  }finally{button.disabled=false;}
+}
 async function openPilotPlayerDirectory(){
   if(!isAdmin()){ alert("Only ladder administrators can open the player directory."); return; }
   const c=document.getElementById("content");
@@ -1943,20 +1987,31 @@ async function openPilotPlayerDirectory(){
     return;
   }
   const players=result.data || [];
+  pilotDirectoryPlayers=players;
   const labels={man:"Men's and mixed",woman:"Women's and mixed",review:"Eligibility review","not set":"Not completed"};
   let html="<h2>Player Directory</h2><p><b>"+players.length+"</b> registered pilot players. Read-only.</p>"+
     "<p><button class='smallBtn' onclick='show(&quot;admin&quot;)'>Back to Admin Review</button></p>";
   if(!players.length){c.innerHTML=html+"<p>No club members found.</p>";return;}
   html+="<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse'>"+
-    "<thead><tr><th>Player</th><th>Email</th><th>DUPR</th><th>Eligibility</th><th>Membership</th><th>Teams</th></tr></thead><tbody>";
+     "<thead><tr><th>Player</th><th>Email</th><th>DUPR</th><th>Eligibility</th><th>Membership</th><th>Teams</th><th>Action</th></tr></thead><tbody>";
   players.forEach(function(p){
     html+="<tr><td>"+escapeHtml(p.player_name)+"</td><td>"+escapeHtml(p.email)+
       "</td><td>"+escapeHtml(p.dupr==null?"NR":p.dupr)+
       "</td><td>"+escapeHtml(labels[p.division_category] || p.division_category || "Not completed")+
       "</td><td>"+escapeHtml(p.membership_status)+
-      "</td><td>"+escapeHtml(p.team_assignments)+"</td></tr>";
+      "</td><td>"+escapeHtml(p.team_assignments)+"</td><td><button class='smallBtn' onclick='selectPilotDirectoryPlayer("+pilotDirectoryPlayers.indexOf(p)+")'>Correct</button></td></tr>";
   });
-  c.innerHTML=html+"</tbody></table></div><p>Ratings are self-reported. Administrative edits are not enabled yet.</p>";
+  html+="</tbody></table></div>"+
+    "<form id='pilotDirectoryCorrection' hidden onsubmit='submitPilotDirectoryCorrection(event)' class='auth-form' style='margin-top:24px'>"+
+    "<h3>Correct player profile</h3><p id='pilotDirectorySelected'></p>"+
+    "<input type='hidden' name='playerIndex'>"+
+    "<label>Player name<input name='playerName' required minlength='2' maxlength='80'></label>"+
+    "<label>Corrected DUPR (blank leaves existing NR or rating unchanged)<input name='playerDupr' type='number' min='0.01' max='10' step='0.01'></label>"+
+    "<label>Reason for correction (required)<textarea name='reason' required minlength='10' maxlength='500' rows='3'></textarea></label>"+
+    "<p>Changes are audited. This does not update any team's saved combined DUPR or position.</p>"+
+    "<button type='submit'>Save correction</button>"+
+    "</form><p>Corrections require administrator access. Eligibility changes are handled separately.</p>";
+  c.innerHTML=html;
 }
 function renderAdminReview(){
   expireOldChallenges();
