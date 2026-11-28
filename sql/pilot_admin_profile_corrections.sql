@@ -84,7 +84,7 @@ BEGIN
   WHERE id=requested_user_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Player profile not found'; END IF;
 
-  after_name := coalesce(pg_catalog.nullif(pg_catalog.btrim(requested_name), ''), before_profile.display_name);
+  after_name := coalesce(NULLIF(pg_catalog.btrim(requested_name), ''), before_profile.display_name);
   after_dupr := coalesce(requested_dupr, before_profile.dupr);
   reason_clean := pg_catalog.btrim(coalesce(requested_reason, ''));
 
