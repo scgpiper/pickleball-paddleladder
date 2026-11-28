@@ -1932,6 +1932,32 @@ movementHtml +
 "<h3>Challenge History</h3>" +
 historyHtml;
 }
+async function openPilotPlayerDirectory(){
+  if(!isAdmin()){ alert("Only ladder administrators can open the player directory."); return; }
+  const c=document.getElementById("content");
+  c.innerHTML="<h2>Player Directory</h2><p>Loading players…</p>";
+  const result=await dbClient.rpc("admin_pilot_player_directory_secure");
+  if(result.error){
+    c.innerHTML="<h2>Player Directory</h2><div class='warning'>Could not load player directory: "+
+      escapeHtml(result.error.message)+"</div><button class='smallBtn' onclick='show("admin")'>Back to Admin Review</button>";
+    return;
+  }
+  const players=result.data || [];
+  const labels={man:"Men's and mixed",woman:"Women's and mixed",review:"Eligibility review","not set":"Not completed"};
+  let html="<h2>Player Directory</h2><p><b>"+players.length+"</b> registered pilot players. Read-only.</p>"+
+    "<p><button class='smallBtn' onclick='show("admin")'>Back to Admin Review</button></p>";
+  if(!players.length){c.innerHTML=html+"<p>No club members found.</p>";return;}
+  html+="<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse'>"+
+    "<thead><tr><th>Player</th><th>Email</th><th>DUPR</th><th>Eligibility</th><th>Membership</th><th>Teams</th></tr></thead><tbody>";
+  players.forEach(function(p){
+    html+="<tr><td>"+escapeHtml(p.player_name)+"</td><td>"+escapeHtml(p.email)+
+      "</td><td>"+escapeHtml(p.dupr==null?"NR":p.dupr)+
+      "</td><td>"+escapeHtml(labels[p.division_category] || p.division_category || "Not completed")+
+      "</td><td>"+escapeHtml(p.membership_status)+
+      "</td><td>"+escapeHtml(p.team_assignments)+"</td></tr>";
+  });
+  c.innerHTML=html+"</tbody></table></div><p>Ratings are self-reported. Administrative edits are not enabled yet.</p>";
+}
 function renderAdminReview(){
   expireOldChallenges();
   const c=document.getElementById("content");
@@ -1944,7 +1970,7 @@ const reviews=pendingChallenges.filter(item =>
 const awayReviews = teams.filter(function(team){
   return isAwayReviewDue(team);
 });
-  c.innerHTML="<h2>🛡️ Admin Review</h2>";
+  c.innerHTML="<h2>🛡️ Admin Review</h2><p><button class='smallBtn' onclick='openPilotPlayerDirectory()'>View Player Directory</button></p>";
 
 if(!reviews.length && !awayReviews.length){
   c.innerHTML += "<p>No items waiting for admin review.</p>";
