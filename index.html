@@ -1501,7 +1501,7 @@ function renderPilotTeamRegistration(){
   const pending = teamRegistrationRequests.filter(function(request){
     return request.ladder === currentLadder && request.status === "pending";
   });
-  const outgoing = pending.find(function(request){ return request.am_captain; });
+  const hasPendingInvitation = pending.length > 0;
   let html = "<section class='notice'><h3>Join the ladder with a partner</h3>";
 
   pending.forEach(function(request){
@@ -1520,7 +1520,7 @@ function renderPilotTeamRegistration(){
     }
   });
 
-  if(!findCurrentUsersTeam() && !outgoing){
+  if(!findCurrentUsersTeam() && !hasPendingInvitation){
     html += "<p>Create a two-player team. Your partner must sign in and accept before it appears on the ladder.</p>" +
       "<form class='auth-form' onsubmit='requestPilotTeam(event)'>" +
         "<label>Team name<input name='teamName' maxlength='80' minlength='2' required></label>" +
