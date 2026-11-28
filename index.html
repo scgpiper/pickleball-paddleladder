@@ -1945,7 +1945,7 @@ function selectPilotDirectoryPlayer(index){
   form.elements.reason.value="";
   document.getElementById("pilotDirectorySelected").textContent="Editing "+p.email+
     ". Current team positions and combined ratings will NOT change.";
-  form.hidden=false;
+  form.style.display="block";
   form.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 async function submitPilotDirectoryCorrection(event){
@@ -2002,7 +2002,7 @@ async function openPilotPlayerDirectory(){
       "</td><td>"+escapeHtml(p.team_assignments)+"</td><td><button class='smallBtn' onclick='selectPilotDirectoryPlayer("+pilotDirectoryPlayers.indexOf(p)+")'>Correct</button></td></tr>";
   });
   html+="</tbody></table></div>"+
-    "<form id='pilotDirectoryCorrection' hidden onsubmit='submitPilotDirectoryCorrection(event)' class='auth-form' style='margin-top:24px'>"+
+    "<form id='pilotDirectoryCorrection' style='display:none;margin-top:24px' onsubmit='submitPilotDirectoryCorrection(event)' class='auth-form'>"+
     "<h3>Correct player profile</h3><p id='pilotDirectorySelected'></p>"+
     "<input type='hidden' name='playerIndex'>"+
     "<label>Player name<input name='playerName' required minlength='2' maxlength='80'></label>"+
