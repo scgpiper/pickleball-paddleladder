@@ -1477,6 +1477,23 @@ async function savePilotDupr(event){
     message.textContent="Could not save DUPR. Try again.";
   }finally{button.disabled=false;}
 }
+function renderCrossLadderInvitations(){
+  if(!currentUser || isAdmin()) return "";
+  const incoming = teamRegistrationRequests.filter(function(request){
+    return request.status === "pending" && !request.am_captain &&
+      request.ladder !== currentLadder;
+  });
+  if(!incoming.length) return "";
+  let html = "<section class='notice'><h3>Pending invitations on other ladders</h3>";
+  incoming.forEach(function(request){
+    const ladderLabel = ({mens:"Men's",womens:"Women's",mixed:"Mixed"})[request.ladder] || request.ladder;
+    html += "<p><b>" + escapeHtml(request.captain_name) + "</b> has invited you to join <b>" +
+      escapeHtml(request.team_name) + "</b> in the " + escapeHtml(ladderLabel) +
+      " Ladder. <button class='smallBtn' onclick='selectLadder(" +
+      JSON.stringify(request.ladder) + ")'>View invitation</button></p>";
+  });
+  return html + "</section>";
+}
 function renderPilotTeamRegistration(){
   if(!ENABLE_TEAM_REGISTRATION || !currentUser || isAdmin()) return "";
   if(!playerProfile || !playerProfile.division_category) return "";
@@ -1490,7 +1507,7 @@ function renderPilotTeamRegistration(){
   pending.forEach(function(request){
     const name = escapeHtml(request.team_name);
     const captain = escapeHtml(request.captain_name);
-    const partner = escapeHtml(request.partner_name);
+    const partner = request.partner_name === "Pending Partner" ? "your partner" : escapeHtml(request.partner_name);
     const id = String(request.id);
     if(request.am_captain){
       html += "<p><b>Waiting for " + partner + "</b> to accept your team " + name +
@@ -1509,9 +1526,8 @@ function renderPilotTeamRegistration(){
         "<label>Team name<input name='teamName' maxlength='80' minlength='2' required></label>" +
         "<label>Your name<input name='captainName' maxlength='80' minlength='2' readonly required value='" + escapeHtml(playerProfile.display_name || "") + "'></label>" +
         "<label>Your DUPR (from your player profile)<input name='captainDupr' type='number' min='0.01' max='10' step='0.01' readonly value='" + escapeHtml(playerProfile.dupr == null ? "" : playerProfile.dupr) + "'></label>" +
-        "<label>Partner's name<input name='partnerName' maxlength='80' minlength='2' required></label>" +
         "<label>Partner's email<input name='partnerEmail' type='email' required></label>" +
-        "<label>Partner's DUPR (leave blank for NR)<input name='partnerDupr' type='number' min='0.01' max='10' step='0.01'></label>" +
+        "<p>Your partner's name and DUPR are taken from their own player profile when they accept.</p>" +
         "<button type='submit'>Ask partner to join</button>" +
       "</form><p>Your partner will see the invitation here after signing in. They will not receive an automatic email from this form.</p>";
   }
@@ -1524,21 +1540,13 @@ async function requestPilotTeam(event){
   if(!ENABLE_TEAM_REGISTRATION || !currentUser) return;
   if(!playerProfile || !playerProfile.division_category){alert("Complete your player profile before requesting a team.");return;}
   const form = event.currentTarget;
-  const captainDupr = playerProfile.dupr == null ? "" : String(playerProfile.dupr);
-  const partnerDupr = form.elements.partnerDupr.value;
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try{
-    if(await callSecureFunction("request_pilot_team_secure",{
+    if(await callSecureFunction("request_pilot_team_by_email_secure",{
       requested_ladder: currentLadder,
       requested_team_name: form.elements.teamName.value.trim(),
-      requested_captain_name: playerProfile.display_name,
-      requested_captain_dupr: captainDupr ? Number(captainDupr) : null,
-      requested_captain_is_nr: !captainDupr,
-      requested_partner_name: form.elements.partnerName.value.trim(),
-      requested_partner_email: form.elements.partnerEmail.value.trim(),
-      requested_partner_dupr: partnerDupr ? Number(partnerDupr) : null,
-      requested_partner_is_nr: !partnerDupr
+      requested_partner_email: form.elements.partnerEmail.value.trim()
     },"Requesting a team")){
       alert("Team request saved. Ask your partner to sign in and accept it.");
       renderBoard();
@@ -1553,7 +1561,7 @@ async function respondPilotTeamRequest(id,accept){
   if(accept && (!playerProfile || !playerProfile.division_category)){
     alert("Complete your player profile before accepting a team.");return;
   }
-  if(await callSecureFunction("respond_pilot_team_request_secure",{
+  if(await callSecureFunction("respond_pilot_team_by_profile_secure",{
     requested_request_id: id, requested_accept: accept
   },accept ? "Accepting team" : "Declining team")){
     if(accept) myTeam = findCurrentUsersTeam();
@@ -1652,6 +1660,7 @@ function renderBoard(){
     assignmentHtml +
     renderPilotProfileForm() +
     renderPilotDuprEditor() +
+    renderCrossLadderInvitations() +
     renderPilotTeamRegistration() +
     "<p><b>Which team are you?</b></p>" +
     "<select onchange='selectTeam(this.value)'>" + options + "</select>";
