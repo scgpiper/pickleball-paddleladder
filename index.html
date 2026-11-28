@@ -1435,39 +1435,47 @@ async function completePilotProfile(event){
 function renderPilotDuprEditor(){
   if(!currentUser || isAdmin() || !playerProfile || !playerProfile.division_category) return "";
   const savedDupr = playerProfile.dupr == null ? "" : String(playerProfile.dupr);
-  return "<details class='notice'><summary><b>My DUPR rating:</b> " +
-    (savedDupr ? escapeHtml(savedDupr) : "NR (not rated)") +
-    " — Edit</summary><p>This is your self-reported DUPR rating, reused when you register for another ladder. Leave blank if not rated. Changing it does not change existing team rankings.</p>" +
+  if(savedDupr){
+    return "<section class='notice'><b>My DUPR rating: " + escapeHtml(savedDupr) +
+      " — Locked</b><p>This self-reported rating is saved. To correct an error, contact the ladder administrator. DUPR changes do not rearrange existing ladder standings.</p></section>";
+  }
+  return "<details class='notice'><summary><b>My DUPR rating:</b> NR (not rated) — Enter once</summary>" +
+    "<p>Enter your self-reported DUPR rating once. After saving, you cannot change it yourself. If you have no DUPR rating, leave it as NR.</p>" +
     "<form class='auth-form' onsubmit='savePilotDupr(event)'>" +
-    "<label>DUPR rating<input name='dupr' type='number' min='0.01' max='10' step='0.01' value='" + escapeHtml(savedDupr) + "'></label>" +
-    "<button type='submit'>Save DUPR</button></form><p id='pilotDuprMessage' role='status'></p></details>";
+    "<label>DUPR rating<input name='dupr' type='number' min='0.01' max='10' step='0.01' required></label>" +
+    "<button type='submit'>Save and lock DUPR</button></form><p id='pilotDuprMessage' role='status'></p></details>";
 }
 async function savePilotDupr(event){
   event.preventDefault();
   if(!currentUser || !playerProfile || !playerProfile.division_category) return;
-  const form = event.currentTarget;
-  const raw = form.elements.dupr.value.trim();
-  const rating = raw === "" ? null : Number(raw);
-  const message = document.getElementById("pilotDuprMessage");
-  if(rating !== null && (!Number.isFinite(rating) || rating < 0.01 || rating > 10 ||
-     Math.round(rating * 100) !== rating * 100)){
-    message.textContent = "Enter a DUPR between 0.01 and 10.00, with at most two decimal places.";
+  const form=event.currentTarget;
+  const raw=form.elements.dupr.value.trim();
+  const rating=Number(raw);
+  const message=document.getElementById("pilotDuprMessage");
+  if(playerProfile.dupr != null){
+    message.textContent="This rating is already locked; contact the administrator for corrections.";
     return;
   }
-  const button = form.querySelector('button[type="submit"]');
-  button.disabled = true;
+  if(raw === "" || !Number.isFinite(rating) || rating < 0.01 || rating > 10 ||
+      Math.abs(Math.round(rating * 100) - rating * 100) > 0.000001){
+    message.textContent="Enter a DUPR between 0.01 and 10.00, with at most two decimal places.";
+    return;
+  }
+  const button=form.querySelector('button[type="submit"]');
+  button.disabled=true;
   try{
-    const result = await dbClient.from("profiles").update({dupr: rating}).eq("id",currentUser.id).select("id");
-    if(result.error || !result.data || result.data.length !== 1){
-      message.textContent = "Could not save DUPR: " + (result.error ? result.error.message : "profile not updated");
+    // Optimistic guard; database trigger provides the authoritative lock.
+    const result=await dbClient.from("profiles").update({dupr:rating})
+      .eq("id",currentUser.id).is("dupr",null).select("id");
+    if(result.error || !result.data || result.data.length!==1){
+      message.textContent="Could not save DUPR: " +
+        (result.error ? result.error.message : "rating may already be saved");
       return;
     }
-    if(await loadLadderState()) renderBoard();
+    if(await loadLadderState())renderBoard();
   }catch(error){
-    message.textContent = "Could not save DUPR. Try again.";
-  }finally{
-    button.disabled = false;
-  }
+    message.textContent="Could not save DUPR. Try again.";
+  }finally{button.disabled=false;}
 }
 function renderPilotTeamRegistration(){
   if(!ENABLE_TEAM_REGISTRATION || !currentUser || isAdmin()) return "";
