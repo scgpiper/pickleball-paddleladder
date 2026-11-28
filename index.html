@@ -1939,13 +1939,13 @@ async function openPilotPlayerDirectory(){
   const result=await dbClient.rpc("admin_pilot_player_directory_secure");
   if(result.error){
     c.innerHTML="<h2>Player Directory</h2><div class='warning'>Could not load player directory: "+
-      escapeHtml(result.error.message)+"</div><button class='smallBtn' onclick='show("admin")'>Back to Admin Review</button>";
+      escapeHtml(result.error.message)+"</div><button class='smallBtn' onclick='show(&quot;admin&quot;)'>Back to Admin Review</button>";
     return;
   }
   const players=result.data || [];
   const labels={man:"Men's and mixed",woman:"Women's and mixed",review:"Eligibility review","not set":"Not completed"};
   let html="<h2>Player Directory</h2><p><b>"+players.length+"</b> registered pilot players. Read-only.</p>"+
-    "<p><button class='smallBtn' onclick='show("admin")'>Back to Admin Review</button></p>";
+    "<p><button class='smallBtn' onclick='show(&quot;admin&quot;)'>Back to Admin Review</button></p>";
   if(!players.length){c.innerHTML=html+"<p>No club members found.</p>";return;}
   html+="<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse'>"+
     "<thead><tr><th>Player</th><th>Email</th><th>DUPR</th><th>Eligibility</th><th>Membership</th><th>Teams</th></tr></thead><tbody>";
