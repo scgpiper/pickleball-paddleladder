@@ -313,7 +313,7 @@ body.lobby-mode > header,body.lobby-mode > main{display:none}
   <button data-page="challenge" onclick="show('challenge')">⚔️ My Challenges</button>
   <button data-page="score" onclick="show('score')">✍️ Enter Score</button>
   <button data-page="rules" onclick="show('rules')">❓ Rules / Help</button>
-  <button data-page="partners" onclick="show('partners')">🤝 Partner Connect</button>
+  <button data-page="partners" onclick="show('partners')">🤝 Find a Partner</button>
   <button data-page="history" onclick="show('history')">📊 History / Stats</button>
  <button data-page="admin" onclick="show('admin')">🛡️ Admin Review</button>
 </div>
@@ -3266,7 +3266,7 @@ function renderPartners(){
     });
 
   c.innerHTML =
-    "<h2>🤝 Partner Connect</h2>" +
+    "<h2>🤝 Find a Partner</h2>" +
     "<p>Need a partner? Find players who are looking to form a team.</p>" +
 
     "<div class='info'>" +
@@ -3412,7 +3412,7 @@ async function removePartnerListing(index){
     return;
   }
 
-  if(!confirm("Remove your Partner Connect listing?")){
+  if(!confirm("Remove your Find a Partner listing?")){
     return;
   }
 
@@ -3430,7 +3430,7 @@ function renderPartnerForm(){
 
   c.innerHTML =
     "<h2>🤝 Looking for a Partner</h2>" +
-    "<p>Add yourself to the Partner Connect list.</p>" +
+    "<p>Add yourself to the Find a Partner list.</p>" +
 
     "<p><b>Name</b><br>" +
     "<input id='partnerName' placeholder='Your name' style='width:100%;padding:10px;'></p>" +
@@ -3449,7 +3449,7 @@ function renderPartnerForm(){
 
 
 
-    "<button onclick='savePartnerListing()'>Add Me to Partner Connect</button> " +
+    "<button onclick='savePartnerListing()'>Add Me to Find a Partner</button> " +
     "<button onclick='renderPartners()'>Cancel</button>";
 }
 
