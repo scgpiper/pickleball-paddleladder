@@ -68,6 +68,27 @@ header p{margin:7px 0 0;color:#d6e6e3}
   .sponsor{transform:translateX(calc((100vw - 1060px)/2 - 28px))}
 }
 
+/* Always-available account controls on every regular page. */
+.session-bar{
+  position:sticky;
+  top:8px;
+  z-index:20;
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:10px;
+  margin:0 0 12px;
+  pointer-events:none;
+}
+.session-bar[hidden]{display:none}
+.session-bar button{
+  pointer-events:auto;
+  padding:9px 14px;
+  font-size:14px;
+  border-radius:10px;
+  background:#176678;
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
 main{
   max-width:1000px;
   margin:auto;
@@ -307,6 +328,10 @@ body.lobby-mode > header,body.lobby-mode > main{display:none}
 
 
 <main>
+
+<div id="sessionBar" class="session-bar" hidden>
+  <button type="button" onclick="signOutUser()" aria-label="Sign out of PaddleLadder">Sign Out</button>
+</div>
 
 <div class="grid">
   <button data-page="board" class="active" aria-current="page" onclick="show('board')">🏆 Leaderboard</button>
@@ -597,7 +622,8 @@ async function signOutUser(){
   courtBookings = new Map();
   bookingClaims = new Map();
   await loadLadderState();
-  renderBoard();
+  syncSessionBar();
+  show("board");
 }
 
 function timestampToMilliseconds(value){
@@ -1236,7 +1262,13 @@ function recordLadderMovements(previousRanks,reason){
     }
   });
 }
+function syncSessionBar(){
+  const bar = document.getElementById("sessionBar");
+  if(bar) bar.hidden = !currentUser;
+}
+
 function show(page){
+  syncSessionBar();
 
   const navPage = page === "admin" && !isAdmin() ? "board" : page;
   document.querySelectorAll(".grid button[data-page]").forEach(function(button){
