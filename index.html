@@ -1665,8 +1665,9 @@ function renderBoard(){
         "</details>" +
       "</div>"
     : "<div class='warning'>" +
-        "<b>You are viewing the public ladder.</b>" +
-        "<p>" + (authFormMode === "signUp" ? "Create an account" : "Sign in") + " with your email and password.</p>" +
+        (authFormMode === "signUp"
+          ? "<p>We’ll email you a confirmation link. After confirming, you can finish your profile and choose a ladder.</p>"
+          : "<b>You are viewing the public ladder.</b><p>Sign in with your email and password.</p>") +
         "<form class='auth-form' onsubmit='submitPasswordAuth(event)'>" +
           "<label>Email<input id='authEmail' name='email' type='email' autocomplete='email' required></label>" +
           (authFormMode === "signUp" ? "<label>Player name<input name='fullName' type='text' minlength='2' maxlength='80' autocomplete='name' required></label>" : "") +
@@ -1684,6 +1685,11 @@ function renderBoard(){
           "<button type='button' onclick='resetPassword()'>Forgot password?</button>" +
         "</div><p id='authMessage' class='auth-status' role='status'></p>" +
       "</div>";
+
+  if(!currentUser && authFormMode === "signUp"){
+    c.innerHTML = "<h2>Create your PaddleLadder account</h2>" + authHtml;
+    return;
+  }
 
   const assignmentHtml =
     currentUser &&
