@@ -1452,8 +1452,8 @@ function renderPilotProfileForm(){
     "<option value='woman'>Women's and mixed</option><option value='review'>Request eligibility review</option>" +
     "</select></label>" +
     (playerProfile?.dupr == null
-      ? "<label><input type='checkbox' name='notRated' checked onchange='this.form.elements.dupr.disabled=this.checked; this.form.elements.dupr.required=!this.checked'> I don’t have a DUPR rating (NR)</label>" +
-        "<label>DUPR rating (locks when saved)<input name='dupr' type='number' min='0.01' max='10' step='0.001' placeholder='3.625' disabled></label>"
+      ? "<label>DUPR rating (optional)<input name='dupr' type='number' min='0.01' max='10' step='0.001'></label>" +
+        "<p>Leave blank if you’re not rated (NR). A rating locks when saved.</p>"
       : "<p>Saved DUPR: " + escapeHtml(Number(playerProfile.dupr).toFixed(3)) + "</p>") +
     "<label>Which ladder would you like to open first?<select name='startingLadder' required>" +
     "<option value=''>Choose a ladder</option>" + startingOptions +
@@ -1469,7 +1469,7 @@ async function completePilotProfile(event){
     if(await callSecureFunction("complete_player_setup_secure",{
       requested_name: form.elements.displayName.value.trim(),
       requested_category: form.elements.divisionCategory.value,
-      requested_dupr: form.elements.notRated?.checked === false ? Number(form.elements.dupr.value) : null
+      requested_dupr: form.elements.dupr?.value ? Number(form.elements.dupr.value) : null
     },"Saving player profile")){
       if(await loadLadderState()) selectLadder(startingLadder);
     }
