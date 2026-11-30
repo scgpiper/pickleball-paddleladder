@@ -126,6 +126,7 @@ button:hover{background:#125263;transform:translateY(-1px)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #9ac418;outline-offset:2px}
 
 .challengeBtn,
+.password-here{display:inline-block;background:#176985;color:#fff;margin-left:6px;cursor:pointer}
 .smallBtn{
   padding:9px 13px;
   font-size:14px;
@@ -1657,7 +1658,7 @@ function renderBoard(){
     ? "<div class='success'>" +
         "<b>Signed in:</b> " + escapeHtml(currentUser.email) + "<br><br>" +
         "<button class='smallBtn' onclick='signOutUser()'>Sign Out</button>" +
-        "<details><summary>Set or change your password</summary>" +
+        "<details><summary>Set or change your password <span class='smallBtn password-here'>Here</span></summary>" +
           "<p>Once saved, use your email and password to sign in.</p>" +
           "<input id='newPassword' type='password' autocomplete='new-password' placeholder='New password (8 or more characters)'>" +
           "<input id='confirmPassword' type='password' autocomplete='new-password' placeholder='Confirm new password'>" +
@@ -1704,16 +1705,16 @@ function renderBoard(){
   let html =
     "<h2>" + ladderNames[currentLadder] + "</h2>" +
     authHtml +
+    assignmentHtml +
+    renderPilotDuprEditor() +
+    renderCrossLadderInvitations() +
+    renderPilotTeamRegistration() +
     "<p><b>Choose a ladder</b></p>" +
     "<select onchange='selectLadder(this.value)' style='width:100%;padding:12px;font-size:16px;'>" +
       "<option value='mens' " + (currentLadder === "mens" ? "selected" : "") + ">Men's Ladder</option>" +
       "<option value='womens' " + (currentLadder === "womens" ? "selected" : "") + ">Women's Ladder</option>" +
       "<option value='mixed' " + (currentLadder === "mixed" ? "selected" : "") + ">Mixed Ladder</option>" +
     "</select>" +
-    assignmentHtml +
-    renderPilotDuprEditor() +
-    renderCrossLadderInvitations() +
-    renderPilotTeamRegistration() +
     "<p><b>Which team are you?</b></p>" +
     "<select onchange='selectTeam(this.value)'>" + options + "</select>";
 
