@@ -3881,6 +3881,10 @@ const LOBBY_LADDERS = [
   { key:"womens", title:"Women's Ladder" },
   { key:"mixed", title:"Mixed Ladder" }
 ];
+const lobbyParams = new URLSearchParams(window.location.search);
+const requestedLobbyLadder = lobbyParams.get("ladder");
+const fixedLobbyIndex = LOBBY_LADDERS.findIndex(ladder => ladder.key === requestedLobbyLadder);
+const lobbyIsFixed = fixedLobbyIndex !== -1;
 let lobbyIndex = 0;
 let lobbyTeams = [];
 let lobbyLoaded = false;
@@ -3953,14 +3957,19 @@ async function refreshLobby(){
 
 function startLobbyScreen(){
   document.body.classList.add("lobby-mode");
+  if(lobbyIsFixed){
+    lobbyIndex = fixedLobbyIndex;
+  }
   document.getElementById("lobbyClubTitle").textContent = LOBBY_CONFIG.clubName + " Leaderboard";
   document.getElementById("lobbyScreen").hidden = false;
   renderLobby();
   refreshLobby();
-  window.setInterval(function(){
-    lobbyIndex = (lobbyIndex + 1) % LOBBY_LADDERS.length;
-    renderLobby();
-  },LOBBY_CONFIG.rotationMs);
+  if(!lobbyIsFixed){
+    window.setInterval(function(){
+      lobbyIndex = (lobbyIndex + 1) % LOBBY_LADDERS.length;
+      renderLobby();
+    },LOBBY_CONFIG.rotationMs);
+  }
   window.setInterval(refreshLobby,LOBBY_CONFIG.refreshMs);
   window.addEventListener("resize",renderLobby);
 }
