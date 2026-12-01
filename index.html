@@ -607,6 +607,7 @@ async function signOutUser(){
 
   currentUser = null;
   currentUserIsAdmin = false;
+  hasChosenPublicLadder = false;
   myTeam = null;
   historyTeam = null;
   challenge = null;
@@ -931,6 +932,7 @@ function placeNewTeamByDupr(){
 
 }let myTeam = null;
 let currentLadder = "mens";
+let hasChosenPublicLadder = false;
 let historyTeam = null;
 let partnerListings = [];
 let createdTeams = [];
@@ -1668,7 +1670,7 @@ function renderBoard(){
     : "<div class='warning'>" +
         (authFormMode === "signUp"
           ? "<p>We’ll email you a confirmation link. After confirming, you can finish your profile and choose a ladder.</p>"
-          : "<b>You are viewing the public ladder.</b><p>Sign in with your email and password.</p>") +
+          : "<p>Sign in with your email and password.</p>") +
         "<form class='auth-form' onsubmit='submitPasswordAuth(event)'>" +
           "<label>Email<input id='authEmail' name='email' type='email' autocomplete='email' required></label>" +
           (authFormMode === "signUp" ? "<label>Player name<input name='fullName' type='text' minlength='2' maxlength='80' autocomplete='name' required></label>" : "") +
@@ -1689,6 +1691,17 @@ function renderBoard(){
 
   if(!currentUser && authFormMode === "signUp"){
     c.innerHTML = "<h2>Create your PaddleLadder account</h2>" + authHtml;
+    return;
+  }
+
+  if(!currentUser && !hasChosenPublicLadder){
+    const publicLadderOptions = Object.entries(ladderNames)
+      .map(([value, label]) => "<option value='" + value + "'>" + label + "</option>")
+      .join("");
+    c.innerHTML = "<h2>Sign in or create an account</h2>" + authHtml +
+      "<p><label for='publicLadder'>Browse the public ladders</label></p>" +
+      "<select id='publicLadder' onchange='selectLadder(this.value)'>" +
+      "<option value=''>Choose a ladder</option>" + publicLadderOptions + "</select>";
     return;
   }
 
@@ -2319,6 +2332,7 @@ async function cancelOverdueMatch(index){
     return;
   }
 
+  if(!currentUser) hasChosenPublicLadder = true;
   currentLadder = value;
   historyTeam = null;
   challenge = null;
