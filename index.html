@@ -126,6 +126,7 @@ button:hover{background:#125263;transform:translateY(-1px)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #9ac418;outline-offset:2px}
 
 .challengeBtn,
+.password-here{display:inline-block;background:#176985;color:#fff;margin-left:6px;cursor:pointer}
 .smallBtn{
   padding:9px 13px;
   font-size:14px;
@@ -1413,7 +1414,7 @@ async function adminAddTeam(){
 
   const combinedDupr = teamIsNR
     ? null
-    : Number((firstDupr + secondDupr).toFixed(2));
+    : Number((firstDupr + secondDupr).toFixed(3));
 
   if(await callSecureFunction(
     "admin_add_team_secure",
@@ -1438,14 +1439,25 @@ async function adminAddTeam(){
 function renderPilotProfileForm(){
   if(!currentUser || isAdmin() || (playerProfile && playerProfile.division_category))return "";
   const defaultName = playerProfile && playerProfile.display_name !== "Member" ? playerProfile.display_name : "";
-  return "<section class='notice'><h3>Complete your player profile</h3>" +
+  const invitedLadder = teamRegistrationRequests.find(request =>
+    request.status === "pending" && !request.am_captain)?.ladder;
+  const startingOptions = Object.entries({mens:"Men’s Ladder",womens:"Women’s Ladder",mixed:"Mixed Ladder"})
+    .map(([value,label]) => `<option value="${value}" ${value === invitedLadder ? "selected" : ""}>${label}</option>`).join("");
+  return "<section class='notice'><h2>Set up your player profile</h2>" +
     "<p>Everyone may view every ladder. Before joining a team, enter your name and division eligibility. This choice is private; changes require administrator review.</p>" +
     "<form class='auth-form' onsubmit='completePilotProfile(event)'>" +
     "<label>Player name<input name='displayName' minlength='2' maxlength='80' required value='" + escapeHtml(defaultName) + "'></label>" +
     "<label>Division eligibility<select name='divisionCategory' required>" +
     "<option value=''>Select...</option><option value='man'>Men's and mixed</option>" +
     "<option value='woman'>Women's and mixed</option><option value='review'>Request eligibility review</option>" +
-    "</select></label><button type='submit'>Save profile</button></form></section>";
+    "</select></label>" +
+    (playerProfile?.dupr == null
+      ? "<label>DUPR rating (optional)<input name='dupr' type='number' min='0.01' max='10' step='0.001'></label>" +
+        "<p>Leave blank if you’re not rated (NR). A rating locks when saved.</p>"
+      : "<p>Saved DUPR: " + escapeHtml(Number(playerProfile.dupr).toFixed(3)) + "</p>") +
+    "<label>Which ladder would you like to open first?<select name='startingLadder' required>" +
+    "<option value=''>Choose a ladder</option>" + startingOptions +
+    "</select></label><button type='submit'>Save and continue</button></form></section>";
 }
 async function completePilotProfile(event){
   event.preventDefault();
@@ -1453,20 +1465,19 @@ async function completePilotProfile(event){
   const button=form.querySelector('button[type=submit]');
   button.disabled=true;
   try{
-    if(await callSecureFunction("complete_pilot_player_profile_secure",{
+    const startingLadder = form.elements.startingLadder.value;
+    if(await callSecureFunction("complete_player_setup_secure",{
       requested_name: form.elements.displayName.value.trim(),
-      requested_category: form.elements.divisionCategory.value
+      requested_category: form.elements.divisionCategory.value,
+      requested_dupr: form.elements.dupr?.value ? Number(form.elements.dupr.value) : null
     },"Saving player profile")){
-      if(await loadLadderState()){
-        myTeam=findCurrentUsersTeam();
-        renderBoard();
-      }
+      if(await loadLadderState()) selectLadder(startingLadder);
     }
   }finally{ button.disabled=false; }
 }
 function renderPilotDuprEditor(){
   if(!currentUser || isAdmin() || !playerProfile || !playerProfile.division_category) return "";
-  const savedDupr = playerProfile.dupr == null ? "" : String(playerProfile.dupr);
+  const savedDupr = playerProfile.dupr == null ? "" : Number(playerProfile.dupr).toFixed(3);
   if(savedDupr){
     return "<section class='notice'><b>My DUPR rating: " + escapeHtml(savedDupr) +
       " — Locked</b><p>This self-reported rating is saved. To correct an error, contact the ladder administrator. DUPR changes do not rearrange existing ladder standings.</p></section>";
@@ -1474,7 +1485,7 @@ function renderPilotDuprEditor(){
   return "<details class='notice'><summary><b>My DUPR rating:</b> NR (not rated) — Enter once</summary>" +
     "<p>Enter your self-reported DUPR rating once. After saving, you cannot change it yourself. If you have no DUPR rating, leave it as NR.</p>" +
     "<form class='auth-form' onsubmit='savePilotDupr(event)'>" +
-    "<label>DUPR rating<input name='dupr' type='number' min='0.01' max='10' step='0.01' required></label>" +
+    "<label>DUPR rating<input name='dupr' type='number' min='0.01' max='10' step='0.001' required></label>" +
     "<button type='submit'>Save and lock DUPR</button></form><p id='pilotDuprMessage' role='status'></p></details>";
 }
 async function savePilotDupr(event){
@@ -1489,8 +1500,8 @@ async function savePilotDupr(event){
     return;
   }
   if(raw === "" || !Number.isFinite(rating) || rating < 0.01 || rating > 10 ||
-      Math.abs(Math.round(rating * 100) - rating * 100) > 0.000001){
-    message.textContent="Enter a DUPR between 0.01 and 10.00, with at most two decimal places.";
+      Math.abs(Math.round(rating * 1000) - rating * 1000) > 0.000001){
+    message.textContent="Enter a DUPR between 0.01 and 10.00, with at most three decimal places.";
     return;
   }
   const button=form.querySelector('button[type="submit"]');
@@ -1557,7 +1568,7 @@ function renderPilotTeamRegistration(){
       "<form class='auth-form' onsubmit='requestPilotTeam(event)'>" +
         "<label>Team name<input name='teamName' maxlength='80' minlength='2' required></label>" +
         "<label>Your name<input name='captainName' maxlength='80' minlength='2' readonly required value='" + escapeHtml(playerProfile.display_name || "") + "'></label>" +
-        "<label>Your DUPR (from your player profile)<input name='captainDupr' type='number' min='0.01' max='10' step='0.01' readonly value='" + escapeHtml(playerProfile.dupr == null ? "" : playerProfile.dupr) + "'></label>" +
+        "<label>Your DUPR (from your player profile)<input name='captainDupr' type='number' min='0.01' max='10' step='0.001' readonly value='" + escapeHtml(playerProfile.dupr == null ? "" : playerProfile.dupr) + "'></label>" +
         "<label>Partner's email<input name='partnerEmail' type='email' required></label>" +
         "<p>Your partner's name and DUPR are taken from their own player profile when they accept.</p>" +
         "<button type='submit'>Ask partner to join</button>" +
@@ -1611,6 +1622,11 @@ async function cancelPilotTeamRequest(id){
 
 function renderBoard(){
   const c = document.getElementById("content");
+  const setup = renderPilotProfileForm();
+  if(setup){
+    c.innerHTML = setup;
+    return;
+  }
   const ladderTeams = getLadderTeams(currentLadder);
 
   const ladderNames = {
@@ -1642,7 +1658,7 @@ function renderBoard(){
     ? "<div class='success'>" +
         "<b>Signed in:</b> " + escapeHtml(currentUser.email) + "<br><br>" +
         "<button class='smallBtn' onclick='signOutUser()'>Sign Out</button>" +
-        "<details><summary>Set or change your password</summary>" +
+        "<details><summary>Set or change your password <span class='smallBtn password-here'>Here</span></summary>" +
           "<p>Once saved, use your email and password to sign in.</p>" +
           "<input id='newPassword' type='password' autocomplete='new-password' placeholder='New password (8 or more characters)'>" +
           "<input id='confirmPassword' type='password' autocomplete='new-password' placeholder='Confirm new password'>" +
@@ -1650,8 +1666,9 @@ function renderBoard(){
         "</details>" +
       "</div>"
     : "<div class='warning'>" +
-        "<b>You are viewing the public ladder.</b>" +
-        "<p>" + (authFormMode === "signUp" ? "Create an account" : "Sign in") + " with your email and password.</p>" +
+        (authFormMode === "signUp"
+          ? "<p>We’ll email you a confirmation link. After confirming, you can finish your profile and choose a ladder.</p>"
+          : "<b>You are viewing the public ladder.</b><p>Sign in with your email and password.</p>") +
         "<form class='auth-form' onsubmit='submitPasswordAuth(event)'>" +
           "<label>Email<input id='authEmail' name='email' type='email' autocomplete='email' required></label>" +
           (authFormMode === "signUp" ? "<label>Player name<input name='fullName' type='text' minlength='2' maxlength='80' autocomplete='name' required></label>" : "") +
@@ -1670,6 +1687,11 @@ function renderBoard(){
         "</div><p id='authMessage' class='auth-status' role='status'></p>" +
       "</div>";
 
+  if(!currentUser && authFormMode === "signUp"){
+    c.innerHTML = "<h2>Create your PaddleLadder account</h2>" + authHtml;
+    return;
+  }
+
   const assignmentHtml =
     currentUser &&
     !isAdmin() &&
@@ -1683,17 +1705,16 @@ function renderBoard(){
   let html =
     "<h2>" + ladderNames[currentLadder] + "</h2>" +
     authHtml +
+    assignmentHtml +
+    renderPilotDuprEditor() +
+    renderCrossLadderInvitations() +
+    renderPilotTeamRegistration() +
     "<p><b>Choose a ladder</b></p>" +
     "<select onchange='selectLadder(this.value)' style='width:100%;padding:12px;font-size:16px;'>" +
       "<option value='mens' " + (currentLadder === "mens" ? "selected" : "") + ">Men's Ladder</option>" +
       "<option value='womens' " + (currentLadder === "womens" ? "selected" : "") + ">Women's Ladder</option>" +
       "<option value='mixed' " + (currentLadder === "mixed" ? "selected" : "") + ">Mixed Ladder</option>" +
     "</select>" +
-    assignmentHtml +
-    renderPilotProfileForm() +
-    renderPilotDuprEditor() +
-    renderCrossLadderInvitations() +
-    renderPilotTeamRegistration() +
     "<p><b>Which team are you?</b></p>" +
     "<select onchange='selectTeam(this.value)'>" + options + "</select>";
 
@@ -1774,7 +1795,7 @@ const rematchLocked = !!myTeam && matchHistory.some(match => {
   "<td><b>"+escapeHtml(team.name)+"</b>"+
     (teamAway ? "<div class='muted'>🏖️ Away</div>" : "")+
     "<div class='muted'>"+escapeHtml(team.players)+"</div></td>"+
-  "<td>"+(team.isNR ? "NR" : Number(team.dupr).toFixed(2))+"</td>"+
+  "<td>"+(team.isNR ? "NR" : Number(team.dupr).toFixed(3))+"</td>"+
   "<td>"+team.wins+"-"+team.losses+"</td>"+
   "<td>";
 
@@ -1885,7 +1906,7 @@ function renderHistory(){
   const duprDisplay =
     selectedTeam.isNR || String(selectedTeam.dupr).toUpperCase() === "NR"
       ? "NR"
-      : Number(selectedTeam.dupr).toFixed(2);
+      : Number(selectedTeam.dupr).toFixed(3);
 
   const issued = challengeHistory.filter(item =>
     item.challengerTeamId === selectedTeam.id
@@ -2038,7 +2059,7 @@ async function openPilotPlayerDirectory(){
     "<h3>Correct player profile</h3><p id='pilotDirectorySelected'></p>"+
     "<input type='hidden' name='playerIndex'>"+
     "<label>Player name<input name='playerName' required minlength='2' maxlength='80'></label>"+
-    "<label>Corrected DUPR (blank leaves existing NR or rating unchanged)<input name='playerDupr' type='number' min='0.01' max='10' step='0.01'></label>"+
+    "<label>Corrected DUPR (blank leaves existing NR or rating unchanged)<input name='playerDupr' type='number' min='0.01' max='10' step='0.001'></label>"+
     "<label>Reason for correction (required)<textarea name='reason' required minlength='10' maxlength='500' rows='3'></textarea></label>"+
     "<p>Changes are audited. This does not update any team's saved combined DUPR or position.</p>"+
     "<button type='submit'>Save correction</button>"+
@@ -3475,7 +3496,7 @@ function renderPartnerForm(){
     "</select></p>" +
 
     "<p><b>DUPR</b><br>" +
-    "<input id='partnerDupr' type='number' step='0.01' placeholder='Example: 4.25' style='width:100%;padding:10px;'></p>" +
+    "<input id='partnerDupr' type='number' step='0.001' placeholder='Example: 4.25' style='width:100%;padding:10px;'></p>" +
 
     "<input type='hidden' id='partnerLadder' value='" + currentLadder + "'>" +
 
@@ -3670,7 +3691,7 @@ async function acceptPartnerInvite(index){
     : (
         parseFloat(invite.fromDupr) +
         parseFloat(invite.toDupr)
-      ).toFixed(2);
+      ).toFixed(3);
 
   const teamName = prompt("Enter your team name:");
 
@@ -3888,7 +3909,7 @@ function renderLobby(){
     name.append(strong,players);
     const dupr = document.createElement("td");
     const rating = Number(team.dupr);
-    dupr.textContent = team.is_nr || team.dupr == null || !Number.isFinite(rating) ? "NR" : rating.toFixed(2);
+    dupr.textContent = team.is_nr || team.dupr == null || !Number.isFinite(rating) ? "NR" : rating.toFixed(3);
     const record = document.createElement("td");
     record.textContent = String(Number(team.wins) || 0) + "–" + String(Number(team.losses) || 0);
     tr.append(rank,name,dupr,record);
