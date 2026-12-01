@@ -257,9 +257,11 @@ body.lobby-mode > header,body.lobby-mode > main{display:none}
 .lobby-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:clamp(15px,1.6vw,25px)}
 .lobby-table th{font-size:clamp(12px,1.3vw,19px);text-transform:uppercase;letter-spacing:.08em;color:#52716e;background:#f5f9f7}
 .lobby-table th,.lobby-table td{padding:clamp(3px,.45vh,9px) clamp(10px,2vw,35px);border-bottom:1px solid #dfe9e4;line-height:1.1}
-.lobby-table th:first-child,.lobby-table td:first-child{width:9%;font-weight:800;color:#176678}
-.lobby-table th:nth-child(2){width:49%}
-.lobby-table th:nth-child(3){width:20%}
+.lobby-table th:first-child,.lobby-table td:first-child{width:7%;font-weight:800;color:#176678}
+.lobby-table th:nth-child(2){width:39%}
+.lobby-table th:nth-child(3){width:17%}
+.lobby-table th:nth-child(4){width:13%}
+.lobby-table th:nth-child(5){width:24%}
 .lobby-table td:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lobby-team{display:inline;font-weight:800}
 .lobby-players{display:inline;font-size:.7em;color:#667975;margin-left:12px;font-weight:400}
@@ -314,8 +316,8 @@ body.lobby-mode > header,body.lobby-mode > main{display:none}
   <div class="lobby-panel">
     <div class="lobby-panel-head"><h2 id="lobbyTitle">Men's Ladder</h2><span id="lobbyCount">Loading standings…</span></div>
     <div class="lobby-table-wrap">
-      <table class="lobby-table" aria-label="Top ten teams">
-        <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Combined DUPR</th><th scope="col">W–L</th></tr></thead>
+      <table class="lobby-table" aria-label="Ladder standings">
+        <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Combined DUPR</th><th scope="col">W–L</th><th scope="col">Joined</th></tr></thead>
         <tbody id="lobbyRows"></tbody>
       </table>
       <div class="lobby-empty" id="lobbyEmpty" hidden></div>
@@ -3930,7 +3932,12 @@ function renderLobby(){
     dupr.textContent = team.is_nr || team.dupr == null || !Number.isFinite(rating) ? "NR" : rating.toFixed(3);
     const record = document.createElement("td");
     record.textContent = String(Number(team.wins) || 0) + "–" + String(Number(team.losses) || 0);
-    tr.append(rank,name,dupr,record);
+    const joined = document.createElement("td");
+    const joinedDate = team.created_at ? new Date(team.created_at) : null;
+    joined.textContent = joinedDate && Number.isFinite(joinedDate.getTime())
+      ? joinedDate.toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"})
+      : "—";
+    tr.append(rank,name,dupr,record,joined);
     tbody.append(tr);
   });
   document.querySelectorAll(".lobby-dot").forEach(function(dot,index){
@@ -3940,7 +3947,7 @@ function renderLobby(){
 
 async function refreshLobby(){
   const result = await dbClient.from("ladder_teams")
-    .select("ladder,rank_position,name,players,dupr,is_nr,wins,losses")
+    .select("ladder,rank_position,name,players,dupr,is_nr,wins,losses,created_at")
     .order("rank_position");
   if(result.error){
     console.error("Could not refresh lobby standings:",result.error);
