@@ -703,6 +703,7 @@ async function loadLadderState(){
       players: row.players,
       ladder: row.ladder || "mens",
       rankPosition: row.rank_position,
+      joinedAt: timestampToMilliseconds(row.created_at),
       dupr: row.is_nr ? "NR" : row.dupr,
       isNR: row.is_nr === true,
       wins: Number(row.wins) || 0,
@@ -1768,7 +1769,7 @@ if(myIndex >= 0){
 
 html +=
   "<table>" +
-  "<tr><th>Rank</th><th>Team</th><th>Combined DUPR</th><th>W-L</th><th></th></tr>";
+  "<tr><th>Rank</th><th>Team</th><th>Combined DUPR</th><th>W-L</th><th>Joined</th><th></th></tr>";
 
 const challengeableIndexes =
   myTeam ? eligibleChallengeIndexes(myTeam) : [];
@@ -1812,6 +1813,7 @@ const rematchLocked = !!myTeam && matchHistory.some(match => {
     "<div class='muted'>"+escapeHtml(team.players)+"</div></td>"+
   "<td>"+(team.isNR ? "NR" : Number(team.dupr).toFixed(3))+"</td>"+
   "<td>"+team.wins+"-"+team.losses+"</td>"+
+  "<td>"+(team.joinedAt ? new Date(team.joinedAt).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}) : "—")+"</td>"+
   "<td>";
 
 if(teamAway){
