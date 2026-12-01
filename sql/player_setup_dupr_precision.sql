@@ -1,5 +1,20 @@
 BEGIN;
 
+-- Widen the original production team rating column without reducing its range.
+DO $precision$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ladder_teams'
+      AND column_name = 'dupr' AND data_type = 'numeric'
+      AND numeric_precision = 5 AND numeric_scale = 2
+  ) THEN
+    ALTER TABLE public.ladder_teams ALTER COLUMN dupr TYPE numeric(6,3);
+  END IF;
+END;
+$precision$;
+
 -- Keep existing ratings, roster snapshots, and rank positions.
 DO $check$
 DECLARE
