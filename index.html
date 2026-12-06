@@ -68,6 +68,27 @@ header p{margin:7px 0 0;color:#d6e6e3}
   .sponsor{transform:translateX(calc((100vw - 1060px)/2 - 28px))}
 }
 
+/* Always-available account controls on every regular page. */
+.session-bar{
+  position:sticky;
+  top:8px;
+  z-index:20;
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:10px;
+  margin:0 0 12px;
+  pointer-events:none;
+}
+.session-bar[hidden]{display:none}
+.session-bar button{
+  pointer-events:auto;
+  padding:9px 14px;
+  font-size:14px;
+  border-radius:10px;
+  background:#176678;
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
 main{
   max-width:1000px;
   margin:auto;
@@ -105,6 +126,7 @@ button:hover{background:#125263;transform:translateY(-1px)}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #9ac418;outline-offset:2px}
 
 .challengeBtn,
+.password-here{display:inline-block;background:#176985;color:#fff;margin-left:6px;cursor:pointer}
 .smallBtn{
   padding:9px 13px;
   font-size:14px;
@@ -308,12 +330,16 @@ body.lobby-mode > header,body.lobby-mode > main{display:none}
 
 <main>
 
+<div id="sessionBar" class="session-bar" hidden>
+  <button type="button" onclick="signOutUser()" aria-label="Sign out of PaddleLadder">Sign Out</button>
+</div>
+
 <div class="grid">
   <button data-page="board" class="active" aria-current="page" onclick="show('board')">🏆 Leaderboard</button>
   <button data-page="challenge" onclick="show('challenge')">⚔️ My Challenges</button>
   <button data-page="score" onclick="show('score')">✍️ Enter Score</button>
   <button data-page="rules" onclick="show('rules')">❓ Rules / Help</button>
-  <button data-page="partners" onclick="show('partners')">🤝 Partner Connect</button>
+  <button data-page="partners" onclick="show('partners')">🤝 Find a Partner</button>
   <button data-page="history" onclick="show('history')">📊 History / Stats</button>
  <button data-page="admin" onclick="show('admin')">🛡️ Admin Review</button>
 </div>
@@ -334,6 +360,7 @@ let currentUserIsAdmin = false;
 let authFormMode = "signIn";
 const ENABLE_TEAM_REGISTRATION = true;
 let teamRegistrationRequests = [];
+let playerProfile = null;
 
 function escapeHtml(value){
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -385,7 +412,11 @@ async function submitPasswordAuth(event){
   const form = event.currentTarget;
   const email = form.elements.email.value.trim();
   const password = form.elements.password.value;
+  const fullName = authFormMode === "signUp" ? form.elements.fullName.value.trim() : "";
   const message = document.getElementById("authMessage");
+  if(authFormMode === "signUp" && (fullName.length < 2 || fullName.length > 80 || !/^[\p{L}\p{N}][\p{L}\p{N} .\x27-]*$/u.test(fullName))){
+    message.textContent = "Enter your player name (2–80 characters).";return;
+  }
 
   if(authFormMode === "signUp" && password !== form.elements.confirmPassword.value){
     message.textContent = "The passwords do not match.";
@@ -401,7 +432,7 @@ async function submitPasswordAuth(event){
       ? await dbClient.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin }
+          options: { emailRedirectTo: window.location.origin, data: { full_name: fullName } }
         })
       : await dbClient.auth.signInWithPassword({ email, password });
 
@@ -587,11 +618,13 @@ async function signOutUser(){
   partnerListings = [];
   partnerInvites = [];
   teamRegistrationRequests = [];
+  playerProfile = null;
   matchSchedules = new Map();
   courtBookings = new Map();
   bookingClaims = new Map();
   await loadLadderState();
-  renderBoard();
+  syncSessionBar();
+  show("board");
 }
 
 function timestampToMilliseconds(value){
@@ -641,7 +674,8 @@ async function loadLadderState(){
       : Promise.resolve({ data: [], error: null }),
     currentUser ? dbClient.rpc("my_match_schedules_secure") : Promise.resolve({data: [],error:null}),
     currentUser ? dbClient.rpc("my_match_court_bookings_secure") : Promise.resolve({data: [],error:null}),
-    currentUser ? dbClient.rpc("my_match_court_booking_claims_secure") : Promise.resolve({data: [],error:null})
+    currentUser ? dbClient.rpc("my_match_court_booking_claims_secure") : Promise.resolve({data: [],error:null}),
+    currentUser && !isAdmin() ? dbClient.rpc("my_pilot_player_profile_secure") : Promise.resolve({data: [],error:null})
   ]);
 
   const failedResult = results.find(function(result){
@@ -654,6 +688,7 @@ async function loadLadderState(){
   }
 
   teamRegistrationRequests = results[7].data || [];
+  playerProfile = currentUser && !isAdmin() ? ((results[11].data || [])[0] || null) : null;
   matchSchedules = new Map((results[8].data || []).map(row => [row.challenge_id,row]));
   courtBookings = new Map((results[9].data || []).map(row => [row.challenge_id,row]));
   bookingClaims = new Map((results[10].data || []).map(row => [row.challenge_id,row]));
@@ -1228,7 +1263,13 @@ function recordLadderMovements(previousRanks,reason){
     }
   });
 }
+function syncSessionBar(){
+  const bar = document.getElementById("sessionBar");
+  if(bar) bar.hidden = !currentUser;
+}
+
 function show(page){
+  syncSessionBar();
 
   const navPage = page === "admin" && !isAdmin() ? "board" : page;
   document.querySelectorAll(".grid button[data-page]").forEach(function(button){
@@ -1373,7 +1414,7 @@ async function adminAddTeam(){
 
   const combinedDupr = teamIsNR
     ? null
-    : Number((firstDupr + secondDupr).toFixed(2));
+    : Number((firstDupr + secondDupr).toFixed(3));
 
   if(await callSecureFunction(
     "admin_add_team_secure",
@@ -1395,19 +1436,121 @@ async function adminAddTeam(){
 }
 
 
+function renderPilotProfileForm(){
+  if(!currentUser || isAdmin() || (playerProfile && playerProfile.division_category))return "";
+  const defaultName = playerProfile && playerProfile.display_name !== "Member" ? playerProfile.display_name : "";
+  const invitedLadder = teamRegistrationRequests.find(request =>
+    request.status === "pending" && !request.am_captain)?.ladder;
+  const startingOptions = Object.entries({mens:"Men’s Ladder",womens:"Women’s Ladder",mixed:"Mixed Ladder"})
+    .map(([value,label]) => `<option value="${value}" ${value === invitedLadder ? "selected" : ""}>${label}</option>`).join("");
+  return "<section class='notice'><h2>Set up your player profile</h2>" +
+    "<p>Everyone may view every ladder. Before joining a team, enter your name and division eligibility. This choice is private; changes require administrator review.</p>" +
+    "<form class='auth-form' onsubmit='completePilotProfile(event)'>" +
+    "<label>Player name<input name='displayName' minlength='2' maxlength='80' required value='" + escapeHtml(defaultName) + "'></label>" +
+    "<label>Division eligibility<select name='divisionCategory' required>" +
+    "<option value=''>Select...</option><option value='man'>Men's and mixed</option>" +
+    "<option value='woman'>Women's and mixed</option><option value='review'>Request eligibility review</option>" +
+    "</select></label>" +
+    (playerProfile?.dupr == null
+      ? "<label>DUPR rating (optional)<input name='dupr' type='number' min='0.01' max='10' step='0.001'></label>" +
+        "<p>Leave blank if you’re not rated (NR). A rating locks when saved.</p>"
+      : "<p>Saved DUPR: " + escapeHtml(Number(playerProfile.dupr).toFixed(3)) + "</p>") +
+    "<label>Which ladder would you like to open first?<select name='startingLadder' required>" +
+    "<option value=''>Choose a ladder</option>" + startingOptions +
+    "</select></label><button type='submit'>Save and continue</button></form></section>";
+}
+async function completePilotProfile(event){
+  event.preventDefault();
+  const form=event.currentTarget;
+  const button=form.querySelector('button[type=submit]');
+  button.disabled=true;
+  try{
+    const startingLadder = form.elements.startingLadder.value;
+    if(await callSecureFunction("complete_player_setup_secure",{
+      requested_name: form.elements.displayName.value.trim(),
+      requested_category: form.elements.divisionCategory.value,
+      requested_dupr: form.elements.dupr?.value ? Number(form.elements.dupr.value) : null
+    },"Saving player profile")){
+      if(await loadLadderState()) selectLadder(startingLadder);
+    }
+  }finally{ button.disabled=false; }
+}
+function renderPilotDuprEditor(){
+  if(!currentUser || isAdmin() || !playerProfile || !playerProfile.division_category) return "";
+  const savedDupr = playerProfile.dupr == null ? "" : Number(playerProfile.dupr).toFixed(3);
+  if(savedDupr){
+    return "<section class='notice'><b>My DUPR rating: " + escapeHtml(savedDupr) +
+      " — Locked</b><p>This self-reported rating is saved. To correct an error, contact the ladder administrator. DUPR changes do not rearrange existing ladder standings.</p></section>";
+  }
+  return "<details class='notice'><summary><b>My DUPR rating:</b> NR (not rated) — Enter once</summary>" +
+    "<p>Enter your self-reported DUPR rating once. After saving, you cannot change it yourself. If you have no DUPR rating, leave it as NR.</p>" +
+    "<form class='auth-form' onsubmit='savePilotDupr(event)'>" +
+    "<label>DUPR rating<input name='dupr' type='number' min='0.01' max='10' step='0.001' required></label>" +
+    "<button type='submit'>Save and lock DUPR</button></form><p id='pilotDuprMessage' role='status'></p></details>";
+}
+async function savePilotDupr(event){
+  event.preventDefault();
+  if(!currentUser || !playerProfile || !playerProfile.division_category) return;
+  const form=event.currentTarget;
+  const raw=form.elements.dupr.value.trim();
+  const rating=Number(raw);
+  const message=document.getElementById("pilotDuprMessage");
+  if(playerProfile.dupr != null){
+    message.textContent="This rating is already locked; contact the administrator for corrections.";
+    return;
+  }
+  if(raw === "" || !Number.isFinite(rating) || rating < 0.01 || rating > 10 ||
+      Math.abs(Math.round(rating * 1000) - rating * 1000) > 0.000001){
+    message.textContent="Enter a DUPR between 0.01 and 10.00, with at most three decimal places.";
+    return;
+  }
+  const button=form.querySelector('button[type="submit"]');
+  button.disabled=true;
+  try{
+    // Optimistic guard; database trigger provides the authoritative lock.
+    const result=await dbClient.from("profiles").update({dupr:rating})
+      .eq("id",currentUser.id).is("dupr",null).select("id");
+    if(result.error || !result.data || result.data.length!==1){
+      message.textContent="Could not save DUPR: " +
+        (result.error ? result.error.message : "rating may already be saved");
+      return;
+    }
+    if(await loadLadderState())renderBoard();
+  }catch(error){
+    message.textContent="Could not save DUPR. Try again.";
+  }finally{button.disabled=false;}
+}
+function renderCrossLadderInvitations(){
+  if(!currentUser || isAdmin()) return "";
+  const incoming = teamRegistrationRequests.filter(function(request){
+    return request.status === "pending" && !request.am_captain &&
+      request.ladder !== currentLadder;
+  });
+  if(!incoming.length) return "";
+  let html = "<section class='notice'><h3>Pending invitations on other ladders</h3>";
+  incoming.forEach(function(request){
+    const ladderLabel = ({mens:"Men's",womens:"Women's",mixed:"Mixed"})[request.ladder] || request.ladder;
+    html += "<p><b>" + escapeHtml(request.captain_name) + "</b> has invited you to join <b>" +
+      escapeHtml(request.team_name) + "</b> in the " + escapeHtml(ladderLabel) +
+      " Ladder. <button class='smallBtn' onclick='selectLadder(" +
+      JSON.stringify(request.ladder) + ")'>View invitation</button></p>";
+  });
+  return html + "</section>";
+}
 function renderPilotTeamRegistration(){
   if(!ENABLE_TEAM_REGISTRATION || !currentUser || isAdmin()) return "";
+  if(!playerProfile || !playerProfile.division_category) return "";
 
   const pending = teamRegistrationRequests.filter(function(request){
     return request.ladder === currentLadder && request.status === "pending";
   });
-  const outgoing = pending.find(function(request){ return request.am_captain; });
+  const hasPendingInvitation = pending.length > 0;
   let html = "<section class='notice'><h3>Join the ladder with a partner</h3>";
 
   pending.forEach(function(request){
     const name = escapeHtml(request.team_name);
     const captain = escapeHtml(request.captain_name);
-    const partner = escapeHtml(request.partner_name);
+    const partner = request.partner_name === "Pending Partner" ? "your partner" : escapeHtml(request.partner_name);
     const id = String(request.id);
     if(request.am_captain){
       html += "<p><b>Waiting for " + partner + "</b> to accept your team " + name +
@@ -1420,17 +1563,16 @@ function renderPilotTeamRegistration(){
     }
   });
 
-  if(!findCurrentUsersTeam() && !outgoing){
+  if(!findCurrentUsersTeam() && !hasPendingInvitation){
     html += "<p>Create a two-player team. Your partner must sign in and accept before it appears on the ladder.</p>" +
       "<form class='auth-form' onsubmit='requestPilotTeam(event)'>" +
         "<label>Team name<input name='teamName' maxlength='80' minlength='2' required></label>" +
-        "<label>Your name<input name='captainName' maxlength='80' minlength='2' required></label>" +
-        "<label>Your DUPR (leave blank for NR)<input name='captainDupr' type='number' min='0.01' max='10' step='0.01'></label>" +
-        "<label>Partner's name<input name='partnerName' maxlength='80' minlength='2' required></label>" +
+        "<label>Your name<input name='captainName' maxlength='80' minlength='2' readonly required value='" + escapeHtml(playerProfile.display_name || "") + "'></label>" +
+        "<label>Your DUPR (from your player profile)<input name='captainDupr' type='number' min='0.01' max='10' step='0.001' readonly value='" + escapeHtml(playerProfile.dupr == null ? "" : playerProfile.dupr) + "'></label>" +
         "<label>Partner's email<input name='partnerEmail' type='email' required></label>" +
-        "<label>Partner's DUPR (leave blank for NR)<input name='partnerDupr' type='number' min='0.01' max='10' step='0.01'></label>" +
+        "<p>Your partner's name and DUPR are taken from their own player profile when they accept.</p>" +
         "<button type='submit'>Ask partner to join</button>" +
-      "</form><p>Your partner will see the invitation here after signing in. They will not receive an automatic email from this form.</p>";
+      "</form><p>Your partner can accept or decline after signing in. An invitation email is sent when email notifications are enabled.</p>";
   }
 
   return html + "</section>";
@@ -1439,22 +1581,15 @@ function renderPilotTeamRegistration(){
 async function requestPilotTeam(event){
   event.preventDefault();
   if(!ENABLE_TEAM_REGISTRATION || !currentUser) return;
+  if(!playerProfile || !playerProfile.division_category){alert("Complete your player profile before requesting a team.");return;}
   const form = event.currentTarget;
-  const captainDupr = form.elements.captainDupr.value;
-  const partnerDupr = form.elements.partnerDupr.value;
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try{
-    if(await callSecureFunction("request_pilot_team_secure",{
+    if(await callSecureFunction("request_pilot_team_by_email_secure",{
       requested_ladder: currentLadder,
       requested_team_name: form.elements.teamName.value.trim(),
-      requested_captain_name: form.elements.captainName.value.trim(),
-      requested_captain_dupr: captainDupr ? Number(captainDupr) : null,
-      requested_captain_is_nr: !captainDupr,
-      requested_partner_name: form.elements.partnerName.value.trim(),
-      requested_partner_email: form.elements.partnerEmail.value.trim(),
-      requested_partner_dupr: partnerDupr ? Number(partnerDupr) : null,
-      requested_partner_is_nr: !partnerDupr
+      requested_partner_email: form.elements.partnerEmail.value.trim()
     },"Requesting a team")){
       alert("Team request saved. Ask your partner to sign in and accept it.");
       renderBoard();
@@ -1466,7 +1601,10 @@ async function requestPilotTeam(event){
 
 async function respondPilotTeamRequest(id,accept){
   if(!ENABLE_TEAM_REGISTRATION || !currentUser) return;
-  if(await callSecureFunction("respond_pilot_team_request_secure",{
+  if(accept && (!playerProfile || !playerProfile.division_category)){
+    alert("Complete your player profile before accepting a team.");return;
+  }
+  if(await callSecureFunction("respond_pilot_team_by_profile_secure",{
     requested_request_id: id, requested_accept: accept
   },accept ? "Accepting team" : "Declining team")){
     if(accept) myTeam = findCurrentUsersTeam();
@@ -1484,6 +1622,11 @@ async function cancelPilotTeamRequest(id){
 
 function renderBoard(){
   const c = document.getElementById("content");
+  const setup = renderPilotProfileForm();
+  if(setup){
+    c.innerHTML = setup;
+    return;
+  }
   const ladderTeams = getLadderTeams(currentLadder);
 
   const ladderNames = {
@@ -1515,7 +1658,7 @@ function renderBoard(){
     ? "<div class='success'>" +
         "<b>Signed in:</b> " + escapeHtml(currentUser.email) + "<br><br>" +
         "<button class='smallBtn' onclick='signOutUser()'>Sign Out</button>" +
-        "<details><summary>Set or change your password</summary>" +
+        "<details><summary>Set or change your password <span class='smallBtn password-here'>Here</span></summary>" +
           "<p>Once saved, use your email and password to sign in.</p>" +
           "<input id='newPassword' type='password' autocomplete='new-password' placeholder='New password (8 or more characters)'>" +
           "<input id='confirmPassword' type='password' autocomplete='new-password' placeholder='Confirm new password'>" +
@@ -1523,10 +1666,12 @@ function renderBoard(){
         "</details>" +
       "</div>"
     : "<div class='warning'>" +
-        "<b>You are viewing the public ladder.</b>" +
-        "<p>" + (authFormMode === "signUp" ? "Create an account" : "Sign in") + " with your email and password.</p>" +
+        (authFormMode === "signUp"
+          ? "<p>We’ll email you a confirmation link. After confirming, you can finish your profile and choose a ladder.</p>"
+          : "<b>You are viewing the public ladder.</b><p>Sign in with your email and password.</p>") +
         "<form class='auth-form' onsubmit='submitPasswordAuth(event)'>" +
           "<label>Email<input id='authEmail' name='email' type='email' autocomplete='email' required></label>" +
+          (authFormMode === "signUp" ? "<label>Player name<input name='fullName' type='text' minlength='2' maxlength='80' autocomplete='name' required></label>" : "") +
           "<label>Password<input name='password' type='password' minlength='8' autocomplete='" +
             (authFormMode === "signUp" ? "new-password" : "current-password") + "' required></label>" +
           (authFormMode === "signUp"
@@ -1542,9 +1687,15 @@ function renderBoard(){
         "</div><p id='authMessage' class='auth-status' role='status'></p>" +
       "</div>";
 
+  if(!currentUser && authFormMode === "signUp"){
+    c.innerHTML = "<h2>Create your PaddleLadder account</h2>" + authHtml;
+    return;
+  }
+
   const assignmentHtml =
     currentUser &&
     !isAdmin() &&
+    playerProfile && playerProfile.division_category &&
     !findCurrentUsersTeam()
       ? (ENABLE_TEAM_REGISTRATION
         ? "<div class='warning'>You are not on a team in this ladder yet. Create a team below or accept an invitation.</div>"
@@ -1554,14 +1705,16 @@ function renderBoard(){
   let html =
     "<h2>" + ladderNames[currentLadder] + "</h2>" +
     authHtml +
+    assignmentHtml +
+    renderPilotDuprEditor() +
+    renderCrossLadderInvitations() +
+    renderPilotTeamRegistration() +
     "<p><b>Choose a ladder</b></p>" +
     "<select onchange='selectLadder(this.value)' style='width:100%;padding:12px;font-size:16px;'>" +
       "<option value='mens' " + (currentLadder === "mens" ? "selected" : "") + ">Men's Ladder</option>" +
       "<option value='womens' " + (currentLadder === "womens" ? "selected" : "") + ">Women's Ladder</option>" +
       "<option value='mixed' " + (currentLadder === "mixed" ? "selected" : "") + ">Mixed Ladder</option>" +
     "</select>" +
-    assignmentHtml +
-    renderPilotTeamRegistration() +
     "<p><b>Which team are you?</b></p>" +
     "<select onchange='selectTeam(this.value)'>" + options + "</select>";
 
@@ -1642,7 +1795,7 @@ const rematchLocked = !!myTeam && matchHistory.some(match => {
   "<td><b>"+escapeHtml(team.name)+"</b>"+
     (teamAway ? "<div class='muted'>🏖️ Away</div>" : "")+
     "<div class='muted'>"+escapeHtml(team.players)+"</div></td>"+
-  "<td>"+(team.isNR ? "NR" : Number(team.dupr).toFixed(2))+"</td>"+
+  "<td>"+(team.isNR ? "NR" : Number(team.dupr).toFixed(3))+"</td>"+
   "<td>"+team.wins+"-"+team.losses+"</td>"+
   "<td>";
 
@@ -1753,7 +1906,7 @@ function renderHistory(){
   const duprDisplay =
     selectedTeam.isNR || String(selectedTeam.dupr).toUpperCase() === "NR"
       ? "NR"
-      : Number(selectedTeam.dupr).toFixed(2);
+      : Number(selectedTeam.dupr).toFixed(3);
 
   const issued = challengeHistory.filter(item =>
     item.challengerTeamId === selectedTeam.id
@@ -1832,6 +1985,87 @@ movementHtml +
 "<h3>Challenge History</h3>" +
 historyHtml;
 }
+let pilotDirectoryPlayers = [];
+function selectPilotDirectoryPlayer(index){
+  if(!isAdmin())return;
+  const p=pilotDirectoryPlayers[index];
+  if(!p)return;
+  const form=document.getElementById("pilotDirectoryCorrection");
+  if(!form)return;
+  form.elements.playerIndex.value=String(index);
+  form.elements.playerName.value=(p.player_name==="Member"?"":p.player_name);
+  form.elements.playerDupr.value=p.dupr==null?"":String(p.dupr);
+  form.elements.reason.value="";
+  document.getElementById("pilotDirectorySelected").textContent="Editing "+p.email+
+    ". Current team positions and combined ratings will NOT change.";
+  form.style.display="block";
+  form.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+async function submitPilotDirectoryCorrection(event){
+  event.preventDefault();
+  if(!isAdmin())return;
+  const form=event.currentTarget;
+  const p=pilotDirectoryPlayers[Number(form.elements.playerIndex.value)];
+  if(!p)return;
+  const name=form.elements.playerName.value.trim();
+  const raw=form.elements.playerDupr.value.trim();
+  const reason=form.elements.reason.value.trim();
+  if(!name || !reason){alert("Enter a player name and a correction reason.");return;}
+  if(raw && (!Number.isFinite(Number(raw)) || Number(raw)<0.01 || Number(raw)>10)){
+    alert("Enter a DUPR from 0.01 to 10.00, or leave blank for NR.");return;
+  }
+  if(!confirm("Correct "+p.email+"? This updates their personal profile only; existing team ratings and ladder ranks stay unchanged."))return;
+  const button=form.querySelector("button[type=submit]");
+  button.disabled=true;
+  try{
+    const {error}=await dbClient.rpc("admin_correct_pilot_player_profile_secure",{
+      requested_user_id:p.user_id,
+      requested_name:name,
+      requested_dupr:raw?Number(raw):null,
+      requested_reason:reason
+    });
+    if(error){alert("Correction not saved: "+error.message);return;}
+    alert("Profile correction saved and recorded in the audit log.");
+    await openPilotPlayerDirectory();
+  }finally{button.disabled=false;}
+}
+async function openPilotPlayerDirectory(){
+  if(!isAdmin()){ alert("Only ladder administrators can open the player directory."); return; }
+  const c=document.getElementById("content");
+  c.innerHTML="<h2>Player Directory</h2><p>Loading players…</p>";
+  const result=await dbClient.rpc("admin_pilot_player_directory_secure");
+  if(result.error){
+    c.innerHTML="<h2>Player Directory</h2><div class='warning'>Could not load player directory: "+
+      escapeHtml(result.error.message)+"</div><button class='smallBtn' onclick='show(&quot;admin&quot;)'>Back to Admin Review</button>";
+    return;
+  }
+  const players=result.data || [];
+  pilotDirectoryPlayers=players;
+  const labels={man:"Men's and mixed",woman:"Women's and mixed",review:"Eligibility review","not set":"Not completed"};
+  let html="<h2>Player Directory</h2><p><b>"+players.length+"</b> registered pilot players. Read-only.</p>"+
+    "<p><button class='smallBtn' onclick='show(&quot;admin&quot;)'>Back to Admin Review</button></p>";
+  if(!players.length){c.innerHTML=html+"<p>No club members found.</p>";return;}
+  html+="<div style='overflow-x:auto'><table style='width:100%;border-collapse:collapse'>"+
+     "<thead><tr><th>Player</th><th>Email</th><th>DUPR</th><th>Eligibility</th><th>Membership</th><th>Teams</th><th>Action</th></tr></thead><tbody>";
+  players.forEach(function(p){
+    html+="<tr><td>"+escapeHtml(p.player_name)+"</td><td>"+escapeHtml(p.email)+
+      "</td><td>"+escapeHtml(p.dupr==null?"NR":p.dupr)+
+      "</td><td>"+escapeHtml(labels[p.division_category] || p.division_category || "Not completed")+
+      "</td><td>"+escapeHtml(p.membership_status)+
+      "</td><td>"+escapeHtml(p.team_assignments)+"</td><td><button class='smallBtn' onclick='selectPilotDirectoryPlayer("+pilotDirectoryPlayers.indexOf(p)+")'>Correct</button></td></tr>";
+  });
+  html+="</tbody></table></div>"+
+    "<form id='pilotDirectoryCorrection' style='display:none;margin-top:24px' onsubmit='submitPilotDirectoryCorrection(event)' class='auth-form'>"+
+    "<h3>Correct player profile</h3><p id='pilotDirectorySelected'></p>"+
+    "<input type='hidden' name='playerIndex'>"+
+    "<label>Player name<input name='playerName' required minlength='2' maxlength='80'></label>"+
+    "<label>Corrected DUPR (blank leaves existing NR or rating unchanged)<input name='playerDupr' type='number' min='0.01' max='10' step='0.001'></label>"+
+    "<label>Reason for correction (required)<textarea name='reason' required minlength='10' maxlength='500' rows='3'></textarea></label>"+
+    "<p>Changes are audited. This does not update any team's saved combined DUPR or position.</p>"+
+    "<button type='submit'>Save correction</button>"+
+    "</form><p>Corrections require administrator access. Eligibility changes are handled separately.</p>";
+  c.innerHTML=html;
+}
 function renderAdminReview(){
   expireOldChallenges();
   const c=document.getElementById("content");
@@ -1844,7 +2078,7 @@ const reviews=pendingChallenges.filter(item =>
 const awayReviews = teams.filter(function(team){
   return isAwayReviewDue(team);
 });
-  c.innerHTML="<h2>🛡️ Admin Review</h2>";
+  c.innerHTML="<h2>🛡️ Admin Review</h2><p><button class='smallBtn' onclick='openPilotPlayerDirectory()'>View Player Directory</button></p>";
 
 if(!reviews.length && !awayReviews.length){
   c.innerHTML += "<p>No items waiting for admin review.</p>";
@@ -3085,7 +3319,7 @@ function renderPartners(){
     });
 
   c.innerHTML =
-    "<h2>🤝 Partner Connect</h2>" +
+    "<h2>🤝 Find a Partner</h2>" +
     "<p>Need a partner? Find players who are looking to form a team.</p>" +
 
     "<div class='info'>" +
@@ -3231,7 +3465,7 @@ async function removePartnerListing(index){
     return;
   }
 
-  if(!confirm("Remove your Partner Connect listing?")){
+  if(!confirm("Remove your Find a Partner listing?")){
     return;
   }
 
@@ -3249,7 +3483,7 @@ function renderPartnerForm(){
 
   c.innerHTML =
     "<h2>🤝 Looking for a Partner</h2>" +
-    "<p>Add yourself to the Partner Connect list.</p>" +
+    "<p>Add yourself to the Find a Partner list.</p>" +
 
     "<p><b>Name</b><br>" +
     "<input id='partnerName' placeholder='Your name' style='width:100%;padding:10px;'></p>" +
@@ -3262,13 +3496,13 @@ function renderPartnerForm(){
     "</select></p>" +
 
     "<p><b>DUPR</b><br>" +
-    "<input id='partnerDupr' type='number' step='0.01' placeholder='Example: 4.25' style='width:100%;padding:10px;'></p>" +
+    "<input id='partnerDupr' type='number' step='0.001' placeholder='Example: 4.25' style='width:100%;padding:10px;'></p>" +
 
     "<input type='hidden' id='partnerLadder' value='" + currentLadder + "'>" +
 
 
 
-    "<button onclick='savePartnerListing()'>Add Me to Partner Connect</button> " +
+    "<button onclick='savePartnerListing()'>Add Me to Find a Partner</button> " +
     "<button onclick='renderPartners()'>Cancel</button>";
 }
 
@@ -3457,7 +3691,7 @@ async function acceptPartnerInvite(index){
     : (
         parseFloat(invite.fromDupr) +
         parseFloat(invite.toDupr)
-      ).toFixed(2);
+      ).toFixed(3);
 
   const teamName = prompt("Enter your team name:");
 
@@ -3675,7 +3909,7 @@ function renderLobby(){
     name.append(strong,players);
     const dupr = document.createElement("td");
     const rating = Number(team.dupr);
-    dupr.textContent = team.is_nr || team.dupr == null || !Number.isFinite(rating) ? "NR" : rating.toFixed(2);
+    dupr.textContent = team.is_nr || team.dupr == null || !Number.isFinite(rating) ? "NR" : rating.toFixed(3);
     const record = document.createElement("td");
     record.textContent = String(Number(team.wins) || 0) + "–" + String(Number(team.losses) || 0);
     tr.append(rank,name,dupr,record);
