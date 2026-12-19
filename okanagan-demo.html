@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123c46">
+<title>Okanagan PaddleLadder — Community Preview</title>
+<style>
+:root{--ink:#17353b;--teal:#176678;--teal-dark:#104d5b;--lime:#d7ed3d;--paper:#f3f6f3;--muted:#607178;--line:#dce7e3;--soft:#e8f4f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif}
+header{background:linear-gradient(90deg,rgba(8,39,49,.94),rgba(11,54,63,.74)),url("kal-lake-user.jpg") center 54%/cover;color:white;border-bottom:5px solid var(--lime)}
+.head{max-width:1080px;margin:auto;padding:28px 20px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:15px}
+.brand img{width:56px;height:56px;object-fit:contain}
+.kicker{color:var(--lime);font-size:13px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+h1{margin:2px 0;font-size:clamp(25px,4vw,38px);line-height:1.1}
+.tagline{margin:5px 0 0;color:#d6e6e3}
+.demo-pill{flex:0 0 auto;border:1px solid rgba(215,237,61,.7);border-radius:999px;padding:7px 12px;color:var(--lime);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+main{max-width:1080px;margin:24px auto 45px;padding:0 18px}
+.intro{background:#fff;border:1px solid var(--line);border-radius:16px;padding:19px 22px;box-shadow:0 8px 24px rgba(11,45,48,.05)}
+.intro h2{margin:0 0 5px;font-size:22px}
+.intro p{margin:0;color:#435a60}
+.demo-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff3cd;color:#58491e;font-size:14px}
+.nav{display:flex;gap:9px;flex-wrap:wrap;margin:18px 0 0;padding:15px;border-radius:16px;background:linear-gradient(90deg,rgba(10,42,48,.7),rgba(10,42,48,.45)),url("court-tabs.jpg") center 53%/cover}
+.nav button,.primary{border:0;border-radius:10px;background:rgba(15,84,105,.96);color:white;font:700 15px Arial,sans-serif;padding:12px 16px;cursor:pointer}
+.nav button:hover,.primary:hover{background:var(--teal-dark)}
+.nav button.active{background:var(--lime);color:var(--ink)}
+.panel{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,26px);box-shadow:0 8px 24px rgba(11,45,48,.06)}
+.panel[hidden]{display:none}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.panel h2{margin:0;font-size:23px}
+select{padding:10px 12px;border:1px solid #ccd6e2;border-radius:9px;background:white;color:var(--ink);font:inherit;min-width:210px}
+.board-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{padding:11px 8px;border-bottom:1px solid #e7eeea;text-align:left;vertical-align:middle}
+th{color:#536d72;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+tbody tr:nth-child(-n+3){background:#f8fbe9}
+.rank{font-weight:800;color:var(--teal)}
+.team{font-weight:800}
+.sub{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.date{white-space:nowrap}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:14px}
+.info-card{padding:16px;border:1px solid var(--line);border-radius:12px;background:#f8fbfa}
+.info-card h3{margin:0 0 5px;font-size:17px}
+.info-card p{margin:0;color:#4a5f63}
+.badge{display:inline-block;margin:0 0 8px;padding:4px 8px;border-radius:999px;background:var(--soft);color:var(--teal-dark);font-size:12px;font-weight:700}
+.notice{margin-top:15px;padding:12px;border-radius:10px;background:#e8f4f5;color:#24494f}
+.rule-list{padding-left:21px;margin:13px 0}
+.rule-list li{margin:8px 0}
+.support{border-top:1px solid var(--line);margin-top:18px;padding-top:13px;color:#435a60}
+.support a{color:var(--teal-dark);font-weight:700}
+footer{text-align:center;padding:18px;color:#d6e6e3;background:#123c46;font-size:13px}
+footer a{color:white}
+@media(max-width:650px){.head{align-items:flex-start;flex-direction:column;padding:22px 16px}.brand img{width:46px;height:46px}.demo-pill{align-self:flex-start}.nav{padding:11px;gap:7px}.nav button{flex:1 1 42%;font-size:14px;padding:11px 8px}.cards{grid-template-columns:1fr}.panel-head{align-items:flex-start;flex-direction:column}select{width:100%}main{padding:0 12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="head">
+    <div class="brand">
+      <img src="Pickleball-Patrol-transparent%20(1).png" alt="Pickleball Patrol">
+      <div>
+        <div class="kicker">Okanagan PaddleLadder</div>
+        <h1>Challenge. Connect. Climb.</h1>
+        <p class="tagline">A community preview of a friendlier way to find your next match.</p>
+      </div>
+    </div>
+    <span class="demo-pill">Demo preview</span>
+  </div>
+</header>
+<main>
+  <section class="intro">
+    <h2>More good games. More new connections.</h2>
+    <p>A challenge ladder gives players a fun reason to meet people around their club, find competitive matchups, and keep playing. You don’t need a DUPR rating to take part. Ladder results don’t change DUPR; teams can record eligible matches there separately if they choose.</p>
+    <div class="demo-note"><strong>Preview only:</strong> These are fictional teams and sample results. This page does not accept registrations, send invitations, or save match results.</div>
+  </section>
+
+  <nav class="nav" aria-label="Demo sections">
+    <button class="active" data-panel="leaderboard" aria-selected="true">🏆 Leaderboard</button>
+    <button data-panel="challenges" aria-selected="false">⚔️ Challenges</button>
+    <button data-panel="community" aria-selected="false">🤝 Meet players</button>
+    <button data-panel="help" aria-selected="false">❓ Rules / Help</button>
+  </nav>
+
+  <section class="panel" id="leaderboard">
+    <div class="panel-head">
+      <h2 id="board-title">Mixed Ladder</h2>
+      <select id="ladder-select" aria-label="Choose a sample ladder">
+        <option value="mixed">Mixed Ladder</option>
+        <option value="women">Women’s Ladder</option>
+        <option value="men">Men’s Ladder</option>
+      </select>
+    </div>
+    <div class="notice">Sample board — new teams start at the bottom and can work their way up through challenges.</div>
+    <div class="board-wrap"><table>
+      <thead><tr><th>Rank</th><th>Team</th><th>Combined DUPR</th><th>W–L</th><th>Joined</th></tr></thead>
+      <tbody id="board-rows"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="challenges" hidden>
+    <h2>How challenges bring people together</h2>
+    <div class="cards">
+      <article class="info-card"><span class="badge">Example challenge</span><h3>Rally Rascals vs. Kitchen Crew</h3><p>Teams arrange a time to play a best-of-five match. If the challengers win, they move into the other team’s spot.</p></article>
+      <article class="info-card"><span class="badge">A new connection</span><h3>Meet players beyond your usual group</h3><p>Challenges create a natural way to introduce yourself, play a close match, and get to know more people at the club.</p></article>
+    </div>
+    <div class="notice">All names and match details here are invented examples. Challenge controls are intentionally inactive in this preview.</div>
+  </section>
+
+  <section class="panel" id="community" hidden>
+    <h2>Get involved at your own pace</h2>
+    <div class="cards">
+      <article class="info-card"><h3>New to ladders?</h3><p>You can start without a DUPR rating. Playing gives you a feel for your level and helps you find teams around your current place on the ladder.</p></article>
+      <article class="info-card"><h3>Know your DUPR?</h3><p>Your rating can help give context to a matchup. Ladder play itself stays separate from your DUPR rating.</p></article>
+      <article class="info-card"><h3>Looking for people to play?</h3><p>A ladder can make it easier to connect with players you might not meet during your regular games.</p></article>
+      <article class="info-card"><h3>Want to track results in DUPR too?</h3><p>Teams may choose to enter eligible match results in DUPR separately, following DUPR’s requirements.</p></article>
+    </div>
+  </section>
+
+  <section class="panel" id="help" hidden>
+    <h2>Rules / Help</h2>
+    <ul class="rule-list">
+      <li>Matches are best 3 of 5 games to 11, win by 2.</li>
+      <li>Teams challenge nearby positions; a challenger’s win moves them into the challenged team’s spot.</li>
+      <li>Teams arrange a time to play and confirm the result afterward.</li>
+      <li>No DUPR rating is required, and ladder results do not automatically affect DUPR.</li>
+    </ul>
+    <div class="support"><strong>Admin questions or need support?</strong> Email Pickleball Patrol at <a href="mailto:pickleballpatrol@gmail.com">pickleballpatrol@gmail.com</a>.</div>
+  </section>
+</main>
+<footer>Okanagan PaddleLadder community preview · Sample teams and results only · <a href="mailto:pickleballpatrol@gmail.com">Contact support</a></footer>
+<script>
+const ladders={
+  mixed:[
+    ["Paddle Pros","Maya & Chris","3.625","8–2","Nov 04, 2026"],
+    ["Kitchen Crew","Riley & Morgan","NR","6–3","Nov 12, 2026"],
+    ["Rally Rascals","Taylor & Jamie","3.250","5–4","Nov 18, 2026"],
+    ["Dink & Drive","Avery & Jordan","NR","3–5","Dec 02, 2026"],
+    ["Court Connect","Casey & Quinn","3.000","1–2","Dec 12, 2026"]
+  ],
+  women:[
+    ["Drop Shot Duo","Maya & Riley","3.500","7–2","Nov 02, 2026"],
+    ["Kitchen Queens","Taylor & Casey","NR","5–3","Nov 14, 2026"],
+    ["Rally Team","Jamie & Quinn","3.125","3–4","Nov 28, 2026"],
+    ["Okanagan Dinkers","Avery & Morgan","NR","1–2","Dec 10, 2026"]
+  ],
+  men:[
+    ["Baseline Bandits","Chris & Jordan","3.750","8–3","Oct 29, 2026"],
+    ["The Resetters","Riley & Quinn","3.500","6–4","Nov 08, 2026"],
+    ["Kitchen Crew","Avery & Casey","NR","4–4","Nov 19, 2026"],
+    ["Third Shot Club","Jamie & Morgan","3.125","2–3","Dec 06, 2026"]
+  ]
+};
+const rows=document.getElementById("board-rows");
+const select=document.getElementById("ladder-select");
+function drawBoard(){
+  const data=ladders[select.value];
+  document.getElementById("board-title").textContent=select.options[select.selectedIndex].text;
+  rows.innerHTML=data.map((team,i)=>'<tr><td class="rank">#'+(i+1)+'</td><td><span class="team">'+team[0]+'</span><span class="sub">'+team[1]+'</span></td><td>'+team[2]+'</td><td>'+team[3]+'</td><td class="date">'+team[4]+'</td></tr>').join("");
+}
+select.addEventListener("change",drawBoard);
+document.querySelectorAll(".nav button").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll(".nav button").forEach(item=>{item.classList.remove("active");item.setAttribute("aria-selected","false")});
+  button.classList.add("active");button.setAttribute("aria-selected","true");
+  document.querySelectorAll(".panel").forEach(panel=>panel.hidden=panel.id!==button.dataset.panel);
+}));
+drawBoard();
+</script>
+</body>
+</html>
